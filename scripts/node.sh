@@ -1,20 +1,21 @@
 #!/usr/bin/env bash
-# Run one node of part 2 or 3 as a plain JVM. sbt allows one instance per project, so three `sbt runMain`s can't run
+# Run one node of part 2, 3 or 4 as a plain JVM. sbt allows one instance per project, so three `sbt runMain`s can't run
 # side by side.
 #
 #   scripts/node.sh 2 0   # part 2, node-0. Start node-0 first: it is the first seed node and forms the cluster
 #   scripts/node.sh 2 1
-#   scripts/node.sh 3 0   # part 3 also needs Postgres: docker compose up -d
+#   scripts/node.sh 3 0   # parts 3 and 4 also need Postgres: docker compose up -d
 #
 # The classpath is exported from sbt once and again whenever sources or the build change.
 set -euo pipefail
 
-usage="usage: node.sh <part: 2|3> <node: 0|1|2>"
+usage="usage: node.sh <part: 2|3|4> <node: 0|1|2>"
 part=${1:?$usage}
 n=${2:?$usage}
 case $part in
   2) module=part2-messaging ;;
   3) module=part3-delivery ;;
+  4) module=part4-idempotency ;;
   *) echo "$usage" >&2; exit 1 ;;
 esac
 

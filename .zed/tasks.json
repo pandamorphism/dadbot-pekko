@@ -94,6 +94,36 @@
     "reveal": "always"
   },
   {
+    "label": "Part 4: run (retries and a crash mid-post in one JVM)",
+    "command": "sbt part4-idempotency/run",
+    "use_new_terminal": false,
+    "reveal": "always"
+  },
+  {
+    "label": "Part 4: test",
+    "command": "sbt part4-idempotency/test",
+    "use_new_terminal": false,
+    "reveal": "always"
+  },
+  {
+    "label": "Part 4: node 0",
+    "command": "bash scripts/node.sh 4 0",
+    "use_new_terminal": true,
+    "reveal": "always"
+  },
+  {
+    "label": "Part 4: node 1",
+    "command": "bash scripts/node.sh 4 1",
+    "use_new_terminal": true,
+    "reveal": "always"
+  },
+  {
+    "label": "Part 4: node 2",
+    "command": "bash scripts/node.sh 4 2",
+    "use_new_terminal": true,
+    "reveal": "always"
+  },
+  {
     // Run after changing build.sbt: Metals (Zed's Scala language server) builds through Bloop and only sees the
     // modules listed in .bloop/. Zed doesn't always show Metals' "Import build" prompt.
     "label": "Metals: import build (sbt bloopInstall)",

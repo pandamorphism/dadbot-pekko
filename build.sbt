@@ -10,16 +10,17 @@ val LogbackVersion = "1.5.38"
 val ScalaTestVersion = "3.2.19"
 
 lazy val root = (project in file("."))
-  .aggregate(common, part1Actors, part2Messaging, part3Delivery)
+  .aggregate(common, part1Actors, part2Messaging, part3Delivery, part4Idempotency)
   // `run` isn't aggregated, so root needs the parts on its classpath for Zed's ▶ (`sbt run` / `runMain`).
-  .dependsOn(part1Actors, part2Messaging, part3Delivery)
+  .dependsOn(part1Actors, part2Messaging, part3Delivery, part4Idempotency)
   .settings(
     name := "dadbot",
     publish / skip := true,
     run / fork := true,
     Compile / discoveredMainClasses ++= (part1Actors / Compile / discoveredMainClasses).value,
     Compile / discoveredMainClasses ++= (part2Messaging / Compile / discoveredMainClasses).value,
-    Compile / discoveredMainClasses ++= (part3Delivery / Compile / discoveredMainClasses).value
+    Compile / discoveredMainClasses ++= (part3Delivery / Compile / discoveredMainClasses).value,
+    Compile / discoveredMainClasses ++= (part4Idempotency / Compile / discoveredMainClasses).value
   )
 
 // Services shared by every part: pun generator, chat, the scripted conversation.
@@ -96,6 +97,36 @@ lazy val part3Delivery = Project("part3-delivery", file("part3-delivery"))
       "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
     ),
     Compile / run / mainClass := Some("dadbot.part3.part3"),
+    run / fork := true,
+    Test / fork := true
+  )
+
+// Same stack as part 3. Persistence Query (already pinned there) now also reads the journal back in the demo.
+lazy val part4Idempotency = Project("part4-idempotency", file("part4-idempotency"))
+  .dependsOn(common)
+  .settings(
+    libraryDependencies ++= Seq(
+      "org.apache.pekko" %% "pekko-actor-typed" % PekkoVersion,
+      "org.apache.pekko" %% "pekko-cluster-sharding-typed" % PekkoVersion,
+      "org.apache.pekko" %% "pekko-persistence-typed" % PekkoVersion,
+      "org.apache.pekko" %% "pekko-persistence-query" % PekkoVersion,
+      "org.apache.pekko" %% "pekko-serialization-jackson" % PekkoVersion,
+      "org.apache.pekko" %% "pekko-slf4j" % PekkoVersion,
+      "org.apache.pekko" %% "pekko-persistence-r2dbc" % PekkoR2dbcVersion,
+      "org.postgresql" % "r2dbc-postgresql" % "1.0.7.RELEASE",
+      // Built against an older Pekko, like HTTP and Management: pin what they pull in.
+      "org.apache.pekko" %% "pekko-discovery" % PekkoVersion,
+      "org.apache.pekko" %% "pekko-http" % PekkoHttpVersion,
+      "org.apache.pekko" %% "pekko-http-spray-json" % PekkoHttpVersion,
+      "org.apache.pekko" %% "pekko-management" % PekkoManagementVersion,
+      "org.apache.pekko" %% "pekko-management-cluster-http" % PekkoManagementVersion,
+      "org.apache.pekko" %% "pekko-actor-testkit-typed" % PekkoVersion % Test,
+      "org.apache.pekko" %% "pekko-persistence-testkit" % PekkoVersion % Test,
+      "org.apache.pekko" %% "pekko-http-testkit" % PekkoHttpVersion % Test,
+      "org.apache.pekko" %% "pekko-stream-testkit" % PekkoVersion % Test,
+      "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+    ),
+    Compile / run / mainClass := Some("dadbot.part4.part4"),
     run / fork := true,
     Test / fork := true
   )

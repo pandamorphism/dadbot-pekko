@@ -11,7 +11,7 @@ This repository builds the same app on [Apache Pekko](https://pekko.apache.org/)
 | 1. Actors | [Cluster, Part 1](https://effect.website/blog/module-of-the-week/cluster-actors) | `part1-actors` | code done, post published |
 | 2. Messaging | [Cluster, Part 2](https://effect.website/blog/module-of-the-week/cluster-messaging) | `part2-messaging` | code done, post published |
 | 3. Delivery | [Cluster, Part 3](https://effect.website/blog/module-of-the-week/cluster-delivery) | `part3-delivery` | code done, [post published](https://kenchiku.dev/blog/pekko-cluster-3-delivery/) |
-| 4. Idempotency | [Cluster, Part 4](https://effect.website/blog/module-of-the-week/cluster-idempotency) | `part4-idempotency` | planned |
+| 4. Idempotency | [Cluster, Part 4](https://effect.website/blog/module-of-the-week/cluster-idempotency) | `part4-idempotency` | code done |
 | 5. Workflow | [Cluster, Part 5](https://effect.website/blog/module-of-the-week/cluster-workflow) | `part5-workflow` | planned |
 | 6. workflows4s | Pekko only, no Effect post | `part6-workflows4s` | planned |
 
@@ -28,6 +28,7 @@ sbt test                  # all parts
 sbt part1-actors/run      # naive handler repeats a joke; sharded Dads don't
 sbt part2-messaging/run   # three nodes in one JVM: batching, placement, a node leaving
 sbt part3-delivery/run    # needs Postgres (below): a node crashes, and its Dad still answers
+sbt part4-idempotency/run # needs Postgres: copies of a message are saved once; a crash mid-post doesn't change the joke
 ```
 
 ### Part 2 on three real nodes
@@ -66,6 +67,26 @@ sbt part3-delivery/test   # Dad and webhook tests need no Docker; ClusterSpec is
 `part3-delivery/run` and `ClusterSpec` clear the journal before they start, and `docker compose down -v` deletes it. Real nodes keep it: `scripts/node.sh 3 0`, `3 1`, `3 2` work like part 2's. Kill the JVM hosting `#engineering` right after a post, and about 45 s later a surviving node tells the joke without anyone posting again. That's a few seconds to mark the node unreachable, 20 s for the split brain resolver to down it, and another `down-removal-margin` (which the split brain resolver also sets to `stable-after`, 20 s) before its shards move. Until then the webhook answers 503 for those chats.
 
 `GET localhost:855n/ready` is 200 only when the node is an Up cluster member and Postgres answers (`DatabaseCheck`). `GET /alive` is 200 as long as the node runs. Stop Postgres (`docker compose stop`) to watch `/ready` fail and the webhook answer 503. A 503 doesn't always mean the message is lost: sharding buffers it, and it can still be saved once Postgres is back, so a chat that retries saves it twice. Part 4 deals with that.
+
+### Part 4: idempotency
+
+Every message now carries the chat's own ID for it (`messageId`, Slack's `ts`), which is the same each time the chat sends it. Dad saves a message once and answers 202 to every copy. He also writes each joke down in the journal before posting it, and marks it posted after. If his node crashes in between, the Dad that takes over posts the joke he wrote down instead of thinking of a new one. A crash after the chat got the joke but before it's marked posted still repeats it, because the chat can't tell Dad it already has it. The schema is the same as part 3's.
+
+```bash
+docker compose up -d
+sbt part4-idempotency/run    # Effect's script: Sebastian's message is sent 3 times and saved once; then the node
+                             # hosting #engineering crashes while Dad posts, and a survivor posts the same joke
+sbt part4-idempotency/test   # ClusterSpec is canceled without Postgres
+```
+
+Real nodes: `scripts/node.sh 4 0`, `4 1`, `4 2`. Send the same message twice, through different nodes. Both answer 202, and Dad tells one joke:
+
+```bash
+curl -X POST localhost:8081/chats/%23engineering/messages -H 'Content-Type: application/json' \
+  -d '{"messageId":"1700000000.000001","from":"Sebastian","text":"Why is this test flaky?"}'
+curl -X POST localhost:8082/chats/%23engineering/messages -H 'Content-Type: application/json' \
+  -d '{"messageId":"1700000000.000001","from":"Sebastian","text":"Why is this test flaky?"}'
+```
 
 `common` holds what every part shares: `PunGenerator` (the same jokes as Effect's), `Chat` and the scripted conversation.
 
