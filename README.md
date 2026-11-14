@@ -15,7 +15,7 @@ This repository builds the same app on [Apache Pekko](https://pekko.apache.org/)
 | 5. Workflow | [Cluster, Part 5](https://effect.website/blog/module-of-the-week/cluster-workflow) | `part5-workflow` | planned |
 | 6. workflows4s | Pekko only, no Effect post | `part6-workflows4s` | planned |
 
-Part 6 has no Effect counterpart. It rebuilds part 5's hand-rolled `TellJoke` workflow with [workflows4s](https://github.com/business4s/workflows4s) on Pekko, to show what a workflow library adds and what it costs.
+Part 5 builds a small workflow engine on plain Pekko (Cluster Sharding and event sourcing), and runs Dad's `TellJoke` workflow on it. Part 6 has no Effect counterpart. It runs the same `TellJoke` on [workflows4s](https://github.com/business4s/workflows4s), to compare our own engine with a library.
 
 The Effect source for each part is in [Effect-TS/office-hours](https://github.com/Effect-TS/office-hours/tree/main/packages/module-of-the-week/src).
 
