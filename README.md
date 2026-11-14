@@ -12,6 +12,10 @@ This repository builds the same app on [Apache Pekko](https://pekko.apache.org/)
 | 2. Messaging | [Cluster, Part 2](https://effect.website/blog/module-of-the-week/cluster-messaging) | `part2-messaging` | code done, post published |
 | 3. Delivery | [Cluster, Part 3](https://effect.website/blog/module-of-the-week/cluster-delivery) | `part3-delivery` | code done, [post published](https://kenchiku.dev/blog/pekko-cluster-3-delivery/) |
 | 4. Idempotency | [Cluster, Part 4](https://effect.website/blog/module-of-the-week/cluster-idempotency) | `part4-idempotency` | planned |
+| 5. Workflow | [Cluster, Part 5](https://effect.website/blog/module-of-the-week/cluster-workflow) | `part5-workflow` | planned |
+| 6. workflows4s | Pekko only, no Effect post | `part6-workflows4s` | planned |
+
+Part 6 has no Effect counterpart. It rebuilds part 5's hand-rolled `TellJoke` workflow with [workflows4s](https://github.com/business4s/workflows4s) on Pekko, to show what a workflow library adds and what it costs.
 
 The Effect source for each part is in [Effect-TS/office-hours](https://github.com/Effect-TS/office-hours/tree/main/packages/module-of-the-week/src).
 
