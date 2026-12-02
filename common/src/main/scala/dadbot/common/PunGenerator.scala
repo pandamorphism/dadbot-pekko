@@ -8,6 +8,10 @@ import scala.concurrent.duration.FiniteDuration
 trait PunGenerator:
   def generate(messages: Seq[ChatMessage], told: Set[String]): Future[String]
 
+  /** Explains a joke nobody laughed at (part 5). Effect's text. */
+  def explain(joke: String): Future[String] =
+    Future.successful(s"You see, \"$joke\" is funny because it has two meanings. You had to be there.")
+
 object PunGenerator:
   // Same jokes as Effect's PunGenerator.ts, so both bots tell the same story.
   val jokes: Vector[String] = Vector(

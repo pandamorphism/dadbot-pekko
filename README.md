@@ -12,7 +12,7 @@ This repository builds the same app on [Apache Pekko](https://pekko.apache.org/)
 | 2. Messaging | [Cluster, Part 2](https://effect.website/blog/module-of-the-week/cluster-messaging) | `part2-messaging` | code done, post published |
 | 3. Delivery | [Cluster, Part 3](https://effect.website/blog/module-of-the-week/cluster-delivery) | `part3-delivery` | code done, [post published](https://kenchiku.dev/blog/pekko-cluster-3-delivery/) |
 | 4. Idempotency | [Cluster, Part 4](https://effect.website/blog/module-of-the-week/cluster-idempotency) | `part4-idempotency` | code done, [post published](https://kenchiku.dev/blog/pekko-cluster-4-idempotency/) |
-| 5. Workflow | [Cluster, Part 5](https://effect.website/blog/module-of-the-week/cluster-workflow) | `part5-workflow` | planned |
+| 5. Workflow | [Cluster, Part 5](https://effect.website/blog/module-of-the-week/cluster-workflow) | `part5-workflow` | code done |
 | 6. workflows4s | Pekko only, no Effect post | `part6-workflows4s` | planned |
 
 Part 5 builds a small workflow engine on plain Pekko (Cluster Sharding and event sourcing), and runs Dad's `TellJoke` workflow on it. Part 6 has no Effect counterpart. It runs the same `TellJoke` on [workflows4s](https://github.com/business4s/workflows4s), to compare our own engine with a library.
@@ -29,6 +29,7 @@ sbt part1-actors/run      # naive handler repeats a joke; sharded Dads don't
 sbt part2-messaging/run   # three nodes in one JVM: batching, placement, a node leaving
 sbt part3-delivery/run    # needs Postgres (below): a node crashes, and its Dad still answers
 sbt part4-idempotency/run # needs Postgres: copies of a message are saved once; a crash mid-post doesn't change the joke
+sbt part5-workflow/run    # needs Postgres: a workflow tells the joke, and a crash while it waits for laughs doesn't stop it
 ```
 
 ### Part 2 on three real nodes
@@ -88,7 +89,56 @@ curl -X POST localhost:8082/chats/%23engineering/messages -H 'Content-Type: appl
   -d '{"messageId":"1700000000.000001","from":"Sebastian","text":"Why is this test flaky?"}'
 ```
 
-`common` holds what every part shares: `PunGenerator` (the same jokes as Effect's), `Chat` and the scripted conversation.
+### Part 5: workflow
+
+Dad still saves every message once and waits for the chat to go quiet. Then he hands the batch to a `TellJoke` workflow, and he marks the batch handed off only once the workflow is saved. The workflow writes a joke and posts it. Then it gives the room an hour to laugh, counts the reactions, and explains the joke if nobody laughed. The mock Slack never laughs.
+
+The workflow runs on a small engine in `dadbot.part5.workflow`, built on Cluster Sharding and event sourcing. A workflow is data, not code. The engine runs it, and `Mermaid` draws it before it ever runs:
+
+```mermaid
+flowchart TD
+  start([Start])
+  WriteJoke["WriteJoke"]
+  PostJoke["PostJoke"]
+  WaitForLaughs(["WaitForLaughs<br/>sleep 1 hour"])
+  CountLaughs["CountLaughs"]
+  branch1{"Nobody laughed?"}
+  ExplainJoke["ExplainJoke"]
+  finish([End])
+  start --> WriteJoke
+  WriteJoke --> PostJoke
+  PostJoke --> WaitForLaughs
+  WaitForLaughs --> CountLaughs
+  CountLaughs --> branch1
+  branch1 -->|yes| ExplainJoke
+  ExplainJoke --> finish
+  branch1 -->|no| finish
+```
+
+Each execution is its own event-sourced entity. Its ID is the key `chat/first message ID`, the same as Effect's.
+- **Activity results:** the entity saves each activity's result before the next step starts. After a crash, remember-entities starts the entity on another node, and it goes on after the last result it saved. An activity whose result wasn't saved runs again.
+- **The joke itself:** `WriteJoke` writes it into Dad's journal under the step's idempotency key, and the first joke under a key wins. So a `WriteJoke` that runs again gets back the same joke. This is where Effect uses `WithTransaction`.
+- **Sleeping:** an execution saves when it wakes up, and recovery sets its timer again for the time that's left. A sleeping execution is an idle actor. Effect keeps only a row in the database for it.
+
+```bash
+docker compose up -d
+sbt part5-workflow/run    # Effect's script with a 15 s wait for laughs. The node running #engineering's workflow
+                          # crashes while it waits, and a survivor explains the joke. Prints the diagrams
+sbt part5-workflow/test   # ClusterSpec is canceled without Postgres
+```
+
+Real nodes: `scripts/node.sh 5 0`, `5 1`, `5 2`. They wait the full hour, so for a demo shorten the wait with `JAVA_OPTS=-Ddadbot.laugh-wait=60s scripts/node.sh 5 0`. Post a message, then look at the diagram, or at one execution on it (the key is the chat, URL-encoded, and the first message's ID):
+
+```bash
+curl -X POST localhost:8081/chats/%23engineering/messages -H 'Content-Type: application/json' \
+  -d '{"messageId":"1700000000.000001","from":"Sebastian","text":"Why is this test flaky?"}'
+curl localhost:8080/workflows/TellJoke
+curl localhost:8080/workflows/TellJoke/%23engineering/1700000000.000001   # WaitForLaughs is current
+```
+
+Real nodes keep the journal. Every part's Dad is `Dad|<chat>` there, so clear what an earlier part left (`sbt part5-workflow/run` does, or `docker compose down -v`), or part 5's Dad fails to read it. Kill the JVM that hosts the execution (`curl localhost:855n/cluster/shards/Workflow-TellJoke` on each node shows where it is). After the shard moves, the execution goes on from the sleep on another node.
+
+`common` holds what every part shares: `PunGenerator` (the same jokes as Effect's, and since part 5 their explanation), `Chat` and the scripted conversation.
 
 ## Vendored sources
 
