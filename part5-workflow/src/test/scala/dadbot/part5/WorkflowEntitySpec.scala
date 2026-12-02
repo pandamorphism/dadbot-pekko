@@ -17,7 +17,7 @@ import spray.json.*
 import TellJoke.given
 
 /** One TellJoke execution on Pekko's in-memory journal. `restart()` stops it and recovers it from that journal, as
-  * another node would after a crash. The crash scenarios are the ones the workflows4s spike ran, so part 6 can compare.
+  * another node would after a crash. The crash scenarios are the ones any durable workflow engine has to survive.
   */
 class WorkflowEntitySpec
     extends ScalaTestWithActorTestKit(
@@ -90,7 +90,7 @@ class WorkflowEntitySpec
       assert(slack.recording.all.size == 1)
     }
 
-    // Spike scenario 1.
+    // Scenario 1: a duplicate start.
     "be started once, however often it's started with the same key" in {
       val first = start()
       val second = start()
@@ -101,7 +101,7 @@ class WorkflowEntitySpec
       assert(slack.recording.all.size == 2 && puns.asked == 1)
     }
 
-    // Spike scenario 2. Remember-entities restarts the entity. Recovery alone goes on, without anyone poking it.
+    // Scenario 2: a crash mid-step. Remember-entities restarts the entity. Recovery alone goes on, without anyone poking it.
     "run an activity again after a crash in the middle of it" in {
       puns.script(Mode.Hang)
       start()
@@ -112,7 +112,7 @@ class WorkflowEntitySpec
       assert(all.size == 2)
     }
 
-    // Spike scenario 3.
+    // Scenario 3: a crash after a step is saved.
     "not write a new joke after a crash once WriteJoke is saved" in {
       slack.script(Mode.Hang) // the node crashes while posting: nobody sees the joke
       start()
@@ -133,7 +133,7 @@ class WorkflowEntitySpec
       assert(joke == PunGenerator.jokes.head)
     }
 
-    // Spike scenario 4. The dual write: the chat can't tell us it already has the joke.
+    // Scenario 4: a crash after the side effect, before its result is saved. The dual write: the chat can't tell us it already has the joke.
     "post the same joke twice when it crashes after posting but before saving that" in {
       slack.script(Mode.PostThenHang)
       start()
@@ -143,7 +143,7 @@ class WorkflowEntitySpec
       assert(puns.asked == 1, "it's the joke WriteJoke saved, not a new one")
     }
 
-    // Spike scenario 5. The wake-up time is saved, so the wait isn't restarted.
+    // Scenario 5: a crash while asleep. The wake-up time is saved, so the wait isn't restarted.
     "keep sleeping after a crash, and wake up when it was meant to" in {
       execution = newExecution(wait = 2.seconds)
       start()
