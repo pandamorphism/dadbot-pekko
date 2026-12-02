@@ -3,6 +3,7 @@ package dadbot.part5
 import dadbot.part5.workflow.*
 import dadbot.part5.workflow.Flow.{activity, branch, done, sleep}
 import dadbot.part5.workflow.Interpreter.Next
+import java.nio.file.{Files, Paths}
 import java.time.Instant
 import org.scalatest.wordspec.AnyWordSpec
 import scala.concurrent.Future
@@ -111,6 +112,17 @@ class InterpreterSpec extends AnyWordSpec:
           |  ExplainJoke --> finish
           |  branch1 -->|no| finish""".stripMargin
       )
+    }
+
+    "match the diagram in the README, so the documentation can't drift" in {
+      // Tests fork in the module's directory; the README is one level up.
+      val readme = Seq(Paths.get("README.md"), Paths.get("..", "README.md"))
+        .map(_.toAbsolutePath.normalize)
+        .find(path => Files.exists(path) && Files.readString(path).contains("### Part 5: workflow"))
+        .getOrElse(fail("README.md not found"))
+      val text = Files.readString(readme).replace("\r\n", "\n")
+      val drawing = Mermaid.render(TellJoke(MemoryJokeBook(), TestPuns(), TestSlack()).flow)
+      assert(text.contains(s"```mermaid\n$drawing\n```"), s"update the part 5 diagram in $readme")
     }
 
     "draw an execution asleep in WaitForLaughs" in {

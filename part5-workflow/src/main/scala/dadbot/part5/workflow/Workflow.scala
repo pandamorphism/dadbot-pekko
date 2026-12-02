@@ -35,5 +35,7 @@ final case class Retries(maxAttempts: Int, minBackoff: FiniteDuration, maxBackof
     (minBackoff * math.pow(2, (attempt - 1).toDouble).toLong).min(maxBackoff)
 
 object Retries:
-  /** About 17 minutes of trying, enough to ride out a node crash and a shard moving. */
+  /** Waits 1, 2, 4 … 32 s, then a minute each time: about 4 minutes in all, enough to ride out a node crash and a shard
+    * moving.
+    */
   val default: Retries = Retries(maxAttempts = 10, minBackoff = 1.second, maxBackoff = 1.minute)
